@@ -18,6 +18,7 @@ FORM: Operate režim podľa dodaného Replika Design System v1.0; jeho tokeny s�
   --line: #dad5c8;
   --accent: #d4b98c;
   --accent-strong: #aa7b32;
+  --progress-fill: #8b6329;
   --focus: #aa7b32;
   --danger: #9f2f2f;
   --radius-small: .5rem;
@@ -361,7 +362,10 @@ textarea { min-height: 13rem; resize: vertical; line-height: 1.6; }
 .training-identity p { margin: .25rem 0 0; overflow: hidden; color: var(--muted); font-size: .8rem; text-overflow: ellipsis; white-space: nowrap; }
 .training-progress-row { display: flex; justify-content: space-between; gap: 1rem; margin-top: .7rem; color: var(--muted); font-size: .85rem; font-weight: 800; }
 .progress-track { height: .45rem; margin: .45rem 0 1rem; overflow: hidden; border-radius: 999px; background: #dcdbd6; }
-.progress-bar { width: 0; height: 100%; border-radius: inherit; background: var(--ink); transition: width 220ms ease; }
+#trainingProgress { display: block; appearance: none; width: 100%; height: 100%; border: 0; border-radius: 999px; overflow: hidden; background: var(--stone); }
+#trainingProgress::-webkit-progress-bar { background: transparent; }
+#trainingProgress::-webkit-progress-value { background: var(--progress-fill); border-radius: 999px; }
+#trainingProgress::-moz-progress-bar { background: var(--progress-fill); border-radius: 999px; }
 
 .training-card { min-height: 31rem; padding: clamp(1rem, 4vw, 2.4rem); display: flex; flex-direction: column; }
 .instruction { min-height: 3rem; margin: 0 auto 1rem; max-width: 40rem; color: var(--muted); font-weight: 700; text-align: center; text-wrap: balance; }
@@ -640,10 +644,6 @@ textarea { min-height: 13rem; resize: vertical; line-height: 1.6; }
   .calendar-day, .calendar-blank { min-height: 3.75rem; }
   .calendar-day { padding: .35rem; }
   .calendar-load, .calendar-off { font-size: .62rem; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
 /* Replika Design System v1.0 */
@@ -943,7 +943,10 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent-strong); 
   border-bottom: 1px solid var(--line);
   border-radius: 0;
   background: transparent;
+  color: var(--ink);
 }
+.script-today .secondary { border-color: var(--line); color: var(--ink); }
+.script-today .secondary:hover { background: var(--paper); }
 .script-today-kicker { display: none; }
 .script-today h2 { font-family: Inter, Arial, sans-serif; font-size: .95rem; line-height: 1.3; }
 .script-today .muted-copy { color: var(--muted); font-size: .83rem; }
@@ -1002,4 +1005,26 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent-strong); 
   .memorizer-options { justify-content: space-between; }
   .memorizer-actions { justify-content: flex-start; }
   .memorizer-instruction { margin: .45rem 0 .7rem; }
+}
+
+/* Dlhé vlastné texty nesmú rozšíriť stránku ani prekryť ovládanie. */
+.app-status:empty { margin: 0; min-height: 0; }
+.app-status:not(:empty) { padding: .8rem 1rem; border: 1px solid currentColor; border-radius: var(--radius-small); }
+.rehearsal-card, .memorizer-heading > div, .script-today > div { min-width: 0; }
+h1, h2, h3, .script-speech-copy, .script-note-copy, #memorizerContext { overflow-wrap: anywhere; }
+.memorizer-word { max-width: 100%; overflow-wrap: anywhere; }
+.script-speech, .script-section-heading { scroll-margin-top: 12rem; }
+:where(button, input, select, textarea, summary) { scroll-margin-block: 12rem 2rem; }
+@media (pointer: coarse) {
+  .script-section-jump select, .memorizer-show-label select { min-height: 2.75rem; font-size: 1rem; }
+  .day-off-list button, .script-settings > summary, .script-speech-menu > summary, .script-memorize { min-height: 2.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .view, .script-speech.is-learning-complete, .script-speech.is-learning-restored,
+  .script-speech.is-learning-complete .script-known-checkbox,
+  .script-speech.is-learning-complete::after { animation: none; }
+  .script-speech.is-learning-complete::after { content: none; }
+  button { transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease; }
+  button:active { transform: none; }
+  html { scroll-behavior: auto; }
 }

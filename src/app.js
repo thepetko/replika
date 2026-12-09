@@ -1,4 +1,4 @@
-import { addActivityInterval, summarizeActivity, VisibleActivityTracker } from './activity-tracker.js?v=44';
+import { addActivityInterval, summarizeActivity, VisibleActivityTracker } from './activity-tracker.js?v=45';
 import {
   advancePresentation,
   createReviewSession,
@@ -8,15 +8,15 @@ import {
   goBack,
   rateCurrentTask,
   repeatCurrentTask
-} from './learning-engine.js?v=44';
-import { parseText, PARSER_VERSION } from './parser.js?v=44';
-import { parseScene, SCENE_PARSER_VERSION, validateScene } from './scene-parser.js?v=44';
-import { fingerprintScript } from './script-importer.js?v=44';
-import { readDocxParagraphs } from './docx-reader.js?v=44';
+} from './learning-engine.js?v=45';
+import { parseText, PARSER_VERSION } from './parser.js?v=45';
+import { parseScene, SCENE_PARSER_VERSION, validateScene } from './scene-parser.js?v=45';
+import { fingerprintScript } from './script-importer.js?v=45';
+import { readDocxParagraphs } from './docx-reader.js?v=45';
 import {
   advanceScenePresentation, createSceneReviewSession, createSceneSession, getCurrentSceneTask,
   giveSceneHint, goBackScene, rateSceneTask, repeatSceneTask
-} from './scene-learning-engine.js?v=44';
+} from './scene-learning-engine.js?v=45';
 import {
   APP_STORAGE_KEY,
   clearAppData,
@@ -27,10 +27,10 @@ import {
   replaceFromBackup,
   saveAppData,
   validateBackup
-} from './storage.js?v=44';
-import { closeMenusOutside, maskMemorizedText } from './ui-interactions.js?v=44';
-import { splitMemorizerLines, splitMemorizerTokens, visiblePrefix, isWordToken, visibleWordHint, memorizerSentenceIds } from './memorizer.js?v=44';
-import { estimateMinutes, localDateKey } from './game-plan.js?v=44';
+} from './storage.js?v=45';
+import { closeMenusOutside, maskMemorizedText } from './ui-interactions.js?v=45';
+import { splitMemorizerLines, splitMemorizerTokens, visiblePrefix, isWordToken, visibleWordHint, memorizerSentenceIds } from './memorizer.js?v=45';
+import { estimateMinutes, localDateKey } from './game-plan.js?v=45';
 import {
   ensureDailyTarget,
   extendDailyTarget,
@@ -45,7 +45,7 @@ import {
   setScriptSpeechHiddenById,
   setScriptSpeechLearnedById,
   setScriptSpeechNoteById
-} from './script-game.js?v=44';
+} from './script-game.js?v=45';
 
 const byId = id => document.getElementById(id);
 const views = {
@@ -140,7 +140,7 @@ try {
 } catch (error) {
   storageHealthy = false;
   appData = createEmptyAppData();
-  queueMicrotask(() => setLibraryMessage(error.message, true));
+  queueMicrotask(() => setAppStatus(error.message, true));
 }
 
 function currentRehearsal() {
@@ -158,17 +158,24 @@ function setLibraryMessage(message = '', isError = false) {
   element.classList.toggle('error', isError);
 }
 
+function setAppStatus(message = '', isError = false) {
+  const status = byId('appStatus');
+  status.textContent = message;
+  status.classList.toggle('error', isError);
+}
+
 function persist(message = '') {
   if (!storageHealthy) {
-    setLibraryMessage('Úložisko obsahuje poškodené dáta. Najprv obnov platný backup.', true);
+    setAppStatus('Úložisko obsahuje poškodené dáta. Najprv obnov platnú zálohu cez menu.', true);
     return false;
   }
   try {
     appData = saveAppData(appData);
+    if (byId('appStatus').classList.contains('error')) setAppStatus();
     if (message) setLibraryMessage(message);
     return true;
   } catch (error) {
-    setLibraryMessage(`Dáta sa nepodarilo uložiť: ${error.message}`, true);
+    setAppStatus(`Dáta sa nepodarilo uložiť: ${error.message} Exportuj zálohu cez menu, kým aplikáciu zatvoríš.`, true);
     return false;
   }
 }
@@ -277,6 +284,7 @@ function showView(name) {
     view.classList.toggle('hidden', viewName !== name);
   }
   const inTraining = name === 'training';
+  document.title = `${views[name].querySelector('h1')?.textContent || 'Učenie'} – Replika`;
   tracker.setRehearsalId(inTraining ? currentRehearsalId : null);
   const textArea = name === 'memorizer' || name === 'training' || (name === 'library' && !scriptImportState?.returnToGames);
   byId('gamesTabBtn').classList.toggle('active', !textArea);
@@ -386,6 +394,7 @@ function renderMemorizer() {
         ? `${sentenceRevealed ? 'Zakryť' : 'Odkryť'} vetu ${sentenceId + 1}`
         : `${revealed ? 'Skryť' : 'Odkryť'} slovo ${lineWordIndex + 1} v riadku ${lineIndex + 1}`);
       word.setAttribute('aria-pressed', String(revealed));
+      if (revealed) word.setAttribute('aria-label', `${word.getAttribute('aria-label')}: ${token}`);
       if (revealed) {
         word.textContent = token;
       } else if (memorizerMode === 'letters') {
@@ -450,6 +459,11 @@ function syncLibraryTabs() {
   byId('rehearsalsTabBtn').setAttribute('aria-selected', String(!scene));
   byId('scenesTabBtn').classList.toggle('active', scene);
   byId('scenesTabBtn').setAttribute('aria-selected', String(scene));
+  byId('rehearsalsTabBtn').tabIndex = scene ? -1 : 0;
+  byId('scenesTabBtn').tabIndex = scene ? 0 : -1;
+  byId('rehearsalsTabBtn').setAttribute('aria-controls', 'rehearsalList');
+  byId('scenesTabBtn').setAttribute('aria-controls', 'rehearsalList');
+  byId('rehearsalList').setAttribute('aria-labelledby', scene ? 'scenesTabBtn' : 'rehearsalsTabBtn');
 }
 
 function formatPlanDate(key) {
@@ -573,7 +587,10 @@ function renderScriptSpeech(game, speech, targetIds, entryById, sectionTitle) {
   if (own && !revealed) {
     const reveal = element('button', 'script-mask', 'Odkryť repliku'); reveal.type = 'button';
     reveal.setAttribute('aria-label', `Odkryť repliku postavy ${game.character}`);
-    reveal.addEventListener('click', () => { revealedScriptSpeechIds.add(speech.id); renderScriptGame(true); });
+    reveal.addEventListener('click', () => {
+      revealedScriptSpeechIds.add(speech.id); renderScriptGame(true);
+      byId(`script-speech-${speech.id}`)?.querySelector('.script-hide-line')?.focus({ preventScroll: true });
+    });
     textWrap.append(reveal);
   }
   row.append(textWrap);
@@ -641,8 +658,11 @@ function renderScriptSpeech(game, speech, targetIds, entryById, sectionTitle) {
     memorize.addEventListener('click', () => openMemorizer({ kind: 'game', gameId: game.id, speechId: speech.id }));
     controls.append(memorize);
     if (revealed) {
-      const hide = element('button', 'text-button', 'Zakryť text'); hide.type = 'button';
-      hide.addEventListener('click', () => { revealedScriptSpeechIds.delete(speech.id); allScriptLinesRevealed = false; renderScriptGame(true); });
+      const hide = element('button', 'text-button script-hide-line', 'Zakryť text'); hide.type = 'button';
+      hide.addEventListener('click', () => {
+        revealedScriptSpeechIds.delete(speech.id); allScriptLinesRevealed = false; renderScriptGame(true);
+        byId(`script-speech-${speech.id}`)?.querySelector('.script-mask')?.focus({ preventScroll: true });
+      });
       controls.append(hide);
     }
     const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.checked = learned;
@@ -682,6 +702,7 @@ function renderScriptGame(keepScroll = false) {
   const targetIds = new Set(target.speechIds);
   const progress = scriptProgress(game); const pace = scriptDailyPace(game, today);
   byId('scriptGameHeading').textContent = game.title;
+  document.title = `${game.title} – Replika`;
   byId('scriptGameMeta').textContent = `${game.character} · termín ${formatPlanDate(game.deadline)}`;
   byId('scriptProgressLabel').textContent = `Viem ${progress.learned} z ${progress.total} ${progress.total === 1 ? 'repliky' : 'replík'} · ${progress.percent} %`;
   byId('scriptPaceLabel').textContent = pace.impossible ? 'Termín už nie je možné stihnúť bez zmeny.' : `${pace.availableDays} dní na učenie`;
@@ -792,6 +813,7 @@ function renderLibrary() {
   });
 
   byId('libraryHeading').textContent = activeLibraryTab === 'scene' ? 'Scény' : 'Repliky';
+  document.title = `${byId('libraryHeading').textContent} – Replika`;
   const isScene = activeLibraryTab === 'scene';
   byId('newRehearsalBtn').textContent = isScene ? 'Pridať scénu' : 'Pridať repliku';
   byId('newRehearsalBtn').classList.toggle('hidden', sorted.length === 0);
@@ -999,6 +1021,7 @@ function openScriptImport() {
   scriptImportState = { returnToGames };
   showView('library');
   byId('libraryHeading').textContent = 'Importovať scenár';
+  document.title = 'Importovať scenár – Replika';
   byId('backFromLibraryBtn').textContent = returnToGames ? '← Hry' : '← Scény';
   document.querySelector('.library-tabs').classList.toggle('hidden', returnToGames);
   document.querySelector('.library-header-actions').classList.toggle('hidden', returnToGames);
@@ -1359,6 +1382,7 @@ function renderTraining() {
   if (rehearsal.type === 'scene') return renderSceneTraining(rehearsal);
 
   byId('trainingHeading').textContent = rehearsal.title;
+  document.title = `${rehearsal.title} – Replika`;
   byId('sceneScript').classList.add('hidden');
   byId('sentence').classList.remove('hidden');
   byId('trainingMeta').textContent = [rehearsal.play, rehearsal.character, rehearsal.scene].filter(Boolean).join(' · ');
@@ -1375,8 +1399,7 @@ function renderTraining() {
   const covered = Math.max(0, task.knownEnd + 1);
   const percentage = Math.min(100, Math.round((covered / rehearsal.session.sentences.length) * 100));
   byId('coverageText').textContent = `${percentage} %`;
-  byId('trainingProgress').style.width = `${percentage}%`;
-  byId('trainingProgress').setAttribute('aria-valuenow', String(percentage));
+  byId('trainingProgress').value = percentage;
 
   const isRecall = task.display === 'recall';
   byId('sentence').textContent = isRecall ? maskMemorizedText(task.text, task.hintLevel) : task.text;
@@ -1425,10 +1448,11 @@ function renderSceneScript(rehearsal, task) {
     row.append(text); script.append(row);
   }
   const target = task.targetIndex ?? task.scopeEnd;
-  queueMicrotask(() => script.querySelector(`[data-scene-index="${target}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  queueMicrotask(() => script.querySelector(`[data-scene-index="${target}"]`)?.scrollIntoView({ block: 'center', behavior: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
 }
 
 function renderSceneTraining(rehearsal) {
+  document.title = `${rehearsal.title} – Replika`;
   const finished = rehearsal.session.status === 'done';
   byId('trainingHeading').textContent = rehearsal.title;
   byId('trainingMeta').textContent = rehearsal.character;
@@ -1440,7 +1464,7 @@ function renderSceneTraining(rehearsal) {
   byId('contextBox').classList.add('hidden'); byId('sentence').classList.add('hidden');
   renderSceneScript(rehearsal, task);
   const percentage = Math.round((task.learnedIndices.length / task.totalOwn) * 100);
-  byId('coverageText').textContent = `${percentage} %`; byId('trainingProgress').style.width = `${percentage}%`; byId('trainingProgress').setAttribute('aria-valuenow', String(percentage));
+  byId('coverageText').textContent = `${percentage} %`; byId('trainingProgress').value = percentage;
   const rating = task.display === 'rate'; byId('presentationControls').classList.toggle('hidden', rating); byId('ratingBox').classList.toggle('hidden', !rating);
   byId('presentationBtn').textContent = task.display === 'recall' ? 'Odkryť správny priebeh' : 'Skúsiť spamäti';
   byId('hintBtn').disabled = task.display !== 'recall' || task.hintLevel >= 2 || task.phase !== 'learn';
@@ -1572,8 +1596,9 @@ async function importBackupFile(file) {
     if (file.size > 10 * 1024 * 1024) throw new Error('Backup je väčší než povolených 10 MB.');
     const backup = validateBackup(await file.text());
     const count = backup.data.rehearsals.length;
+    const gameCount = backup.data.games.length;
     const confirmed = await askConfirm(
-      `Backup obsahuje ${formatRehearsalCount(count)}. Import nahradí celú lokálnu knižnicu aj štatistiky. Pred zmenou sa automaticky stiahne bezpečnostná záloha.`,
+      `Záloha obsahuje ${formatRehearsalCount(count)} a hier: ${gameCount}. Import nahradí celú lokálnu knižnicu aj štatistiky. Pred zmenou sa automaticky stiahne bezpečnostná záloha.`,
       'Nahradiť dáta'
     );
     if (!confirmed) return;
@@ -1631,7 +1656,8 @@ byId('memorizerBackBtn').addEventListener('click', () => {
 });
 byId('memorizerStartBtn').addEventListener('click', () => {
   const value = byId('memorizerText').value.trim();
-  if (!value) { byId('memorizerMessage').textContent = 'Vlož text repliky.'; return; }
+  if (!value) { byId('memorizerMessage').textContent = 'Vlož text repliky.'; byId('memorizerText').setAttribute('aria-invalid', 'true'); byId('memorizerText').focus(); return; }
+  byId('memorizerText').removeAttribute('aria-invalid');
   if (memorizerSource?.kind === 'game') {
     const game = findGame(memorizerSource.gameId);
     const speech = game?.script.speeches.find(item => item.id === memorizerSource.speechId);
@@ -1654,6 +1680,7 @@ byId('memorizerStartBtn').addEventListener('click', () => {
   memorizerEditing = false;
   byId('memorizerMessage').textContent = '';
   renderMemorizer();
+  byId('memorizerLettersBtn').focus({ preventScroll: true });
 });
 byId('memorizerCancelEditBtn').addEventListener('click', () => { memorizerEditing = false; renderMemorizer(); });
 byId('memorizerEditBtn').addEventListener('click', () => {
@@ -1720,6 +1747,15 @@ byId('backFromLibraryBtn').addEventListener('click', () => {
 });
 byId('rehearsalsTabBtn').addEventListener('click', () => { activeLibraryTab = 'rehearsal'; setLibraryMessage(); syncLibraryTabs(); renderLibrary(); });
 byId('scenesTabBtn').addEventListener('click', () => { activeLibraryTab = 'scene'; setLibraryMessage(); syncLibraryTabs(); renderLibrary(); });
+document.querySelector('.library-tabs').addEventListener('keydown', event => {
+  const tabs = [byId('rehearsalsTabBtn'), byId('scenesTabBtn')];
+  const index = tabs.indexOf(event.target);
+  if (index < 0 || !['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + 1) % tabs.length;
+  tabs[next].click();
+  tabs[next].focus();
+});
 byId('newRehearsalBtn').addEventListener('click', () => activeLibraryTab === 'scene' ? openSceneEditor() : openEditor());
 byId('emptyAddBtn').addEventListener('click', () => activeLibraryTab === 'scene' ? openSceneEditor() : openEditor());
 byId('selectLibraryBtn').addEventListener('click', toggleSelectionMode);
@@ -1802,7 +1838,7 @@ byId('pasteSceneBtn').addEventListener('click', async () => {
 byId('exportBtn').addEventListener('click', () => {
   downloadBackup();
   byId('appMenu').removeAttribute('open');
-  setLibraryMessage('Záloha bola pripravená na stiahnutie.');
+  setAppStatus('Záloha bola pripravená na stiahnutie.');
 });
 byId('importBtn').addEventListener('click', () => {
   byId('appMenu').removeAttribute('open');
@@ -1858,6 +1894,11 @@ for (const button of document.querySelectorAll('[data-rating]')) {
 }
 
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !byId('confirmDialog').open) {
+    const menu = document.activeElement?.closest('details.app-menu[open], details.card-menu[open]')
+      ?? document.querySelector('details.app-menu[open], details.card-menu[open]');
+    if (menu) { menu.removeAttribute('open'); menu.querySelector('summary')?.focus(); event.preventDefault(); return; }
+  }
   if (currentView !== 'training') return;
   if (['TEXTAREA', 'INPUT', 'BUTTON', 'SUMMARY'].includes(document.activeElement?.tagName)) return;
   const rehearsal = currentRehearsal();
@@ -1883,5 +1924,5 @@ renderGames();
 tracker.start();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('./sw.js?v=44', { updateViaCache: 'none' }).catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=45', { updateViaCache: 'none' }).catch(() => {});
 }

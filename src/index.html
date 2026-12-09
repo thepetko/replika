@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#faf8f5">
   <title>Replika – učenie divadelných textov</title>
   <link rel="icon" href="replika-mark.png" type="image/png">
-  <link rel="stylesheet" href="styles.css?v=44">
+  <link rel="stylesheet" href="styles.css?v=45">
 </head>
 <body>
 <a class="skip-link" href="#mainContent">Preskočiť na obsah</a>
@@ -37,6 +37,7 @@
   </nav>
 
   <main id="mainContent" tabindex="-1">
+    <p class="status-message app-status" id="appStatus" role="status" aria-atomic="true"></p>
     <section class="view" id="gamesView" aria-labelledby="gamesHeading">
       <div class="page-heading">
         <div><h1 id="gamesHeading">Hry</h1></div>
@@ -84,7 +85,7 @@
       <div class="memorizer-card">
         <div id="memorizerEditor" class="memorizer-editor">
           <label for="memorizerText">Text repliky</label>
-          <textarea id="memorizerText" rows="8" placeholder="Sem vlož repliku alebo monológ…"></textarea>
+          <textarea id="memorizerText" rows="8" aria-describedby="memorizerEditNote memorizerMessage" placeholder="Sem vlož repliku alebo monológ…"></textarea>
           <p id="memorizerEditNote" class="field-help">Text sa uloží do tohto prehliadača.</p>
           <div class="memorizer-editor-actions"><button id="memorizerStartBtn" class="primary" type="button">Začať cvičiť</button><button id="memorizerCancelEditBtn" class="text-button hidden" type="button">Zrušiť</button></div>
           <p id="memorizerMessage" class="status-message" role="status" aria-live="polite"></p>
@@ -228,7 +229,7 @@
         <button class="primary" id="emptyAddBtn" type="button">Pridať repliku</button>
       </div>
 
-      <div class="rehearsal-list" id="rehearsalList"></div>
+      <div class="rehearsal-list" id="rehearsalList" role="tabpanel" aria-labelledby="rehearsalsTabBtn"></div>
     </section>
 
     <section class="view hidden" id="progressView" aria-labelledby="progressHeading">
@@ -292,7 +293,7 @@
         <span id="coverageText"></span>
       </div>
       <div class="progress-track">
-        <div class="progress-bar" id="trainingProgress" role="progressbar" aria-label="Pokrytie repliky" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+        <progress id="trainingProgress" max="100" value="0" aria-label="Pokrytie repliky"></progress>
       </div>
 
         <div class="training-card" id="activeTraining">
@@ -333,17 +334,17 @@
 
 </div>
 
-<dialog class="confirm-dialog" id="confirmDialog" aria-labelledby="confirmHeading">
+<dialog class="confirm-dialog" id="confirmDialog" aria-labelledby="confirmHeading" aria-describedby="confirmMessage">
   <form method="dialog">
     <h2 id="confirmHeading">Potvrdenie</h2>
     <p id="confirmMessage"></p>
     <div class="form-actions">
       <button class="primary" id="confirmAcceptBtn" value="confirm">Potvrdiť</button>
-      <button value="cancel">Zrušiť</button>
+      <button value="cancel" autofocus>Zrušiť</button>
     </div>
   </form>
 </dialog>
 
-<script type="module" src="app.js?v=44"></script>
+<script type="module" src="app.js?v=45"></script>
 </body>
 </html>

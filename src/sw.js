@@ -1,4 +1,4 @@
-const RELEASE = '44';
+const RELEASE = '45';
 const CACHE_NAME = `replika-shell-v${RELEASE}`;
 const versioned = path => `${path}?v=${RELEASE}`;
 const APP_SHELL = [
@@ -31,19 +31,23 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key.startsWith('replika-shell-v') && key !== CACHE_NAME).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
 
 async function networkFirst(request) {
+  const cache = await caches.open(CACHE_NAME);
   try {
     const response = await fetch(request, { cache: 'no-store' });
-    const cache = await caches.open(CACHE_NAME);
-    cache.put(request, response.clone());
+    if (!response.ok) return (await cache.match(request)) ?? response;
+    // A full cache must not turn a successful network response into a failure.
+    await cache.put(request, response.clone()).catch(() => {});
     return response;
   } catch {
-    return (await caches.match(request)) ?? caches.match('./index.html');
+    return (await cache.match(request))
+      ?? (request.mode === 'navigate' ? await cache.match('./index.html') : null)
+      ?? Response.error();
   }
 }
 
